@@ -15,7 +15,7 @@ Built for the **OpenServ SERV Hackathon 02 · Expansion Round (Graph Sharding)**
 (Reppo track) is [fawazfff/scope-and-sum](https://github.com/fawazfff/scope-and-sum), live at
 [scope-and-sum.vercel.app](https://scope-and-sum.vercel.app). That repository stays exactly as it was judged.
 
-![The Draft graph, node by node, in the app](docs/screenshots/draft-trace.png)
+![The homepage: both graphs, the numbers, and a live run of a prompt-injection brief](docs/screenshots/home-graph.png)
 
 ## Why shard it
 
@@ -37,6 +37,11 @@ needs, the workflow becomes:
 | Model spend per quote (launch brief) | est. **$0.0018–0.0023**, plus the repair pass when it fired | **$0.00084** measured on SERV (about 2–3× less) |
 
 ## The graphs
+
+The homepage shows both graphs and has a **Run it live** button that sends a sample brief through the real
+Draft graph on SERV. Inside the workspace, every quote shows its own node-by-node trace:
+
+![The Draft graph, node by node, in the workspace](docs/screenshots/draft-trace.png)
 
 ### Graph 1 · Draft: brief → priced quotation
 

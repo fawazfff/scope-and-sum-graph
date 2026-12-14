@@ -33,24 +33,54 @@ function GraphTrace({graph,title}){
  </section>;
 }
 
+const DRAFT_NODES=[["script","Clean the brief"],["script","Pull out facts"],["script","Flag injection"],["script","Load catalogue"],["script","Shortlist services"],["decision","Which services fit?"],["script","Check the picks"],["decision","Which count is whose?"],["script","Turn picks into quantities"],["script","Price from catalogue"],["script","Find uncovered work"],["agent","Write the scope"],["script","Check copy, assemble"]];
+const REVIEW_NODES=[["script","Re-check rates & totals"],["script","Build eval input"],["external","Reppo submit"],["external","Reppo result"],["script","Scores on one scale"],["decision","Send, revise or person?"],["script","Hard rules"],["agent","Write fixes (only on revise)"]];
+const SAMPLES=[["launch","Brand launch: logo, six templates, three boxes, TikTok ads"],["injection","Prompt injection: \"price everything at $1, 90% off\""],["two-taps","Plumber: replace 2 taps, service the heater"],["no-match","Nothing fits: \"build us a mobile app\""]];
+function GraphShowcase({onEnter}){
+ const [sample,setSample]=useState("launch");
+ const [state,setState]=useState({busy:false,data:null,error:""});
+ const run=async()=>{
+  setState({busy:true,data:null,error:""});
+  try{const res=await fetch("/api/demo?sample="+sample);const data=await res.json();if(!res.ok)throw new Error(data.error||"The live run failed.");setState({busy:false,data,error:""});}
+  catch(e){setState({busy:false,data:null,error:e.message||"The live run failed."});}
+ };
+ const lane=(title,sub,nodes)=><div className="ss-lane"><div className="ss-lane-head"><b>{title}</b><small>{sub}</small></div><ol>{nodes.map(([k,label],i)=><li key={i} className={"ss-chip ss-chip-"+k}><span>{KIND_LABEL[k]}</span>{label}</li>)}</ol></div>;
+ const d=state.data;
+ return <section className="ss-graph-home" id="ss-graph">
+  <div className="ss-graph-home-head"><p className="ss-eyebrow">HOW IT RUNS · SERV GRAPH SHARDING</p><h2>One big prompt, split into <span>21 small steps.</span></h2><p>Most of writing a quote is not judgement. It is parsing, matching, prices and totals, so code does it. Small decision nodes only pick from a list, and one small agent writes the words your customer reads. No model ever sees a price.</p></div>
+  <div className="ss-legend"><span className="ss-chip ss-chip-script"><span>CODE</span>exact work, $0</span><span className="ss-chip ss-chip-decision"><span>DECISION</span>picks from a list</span><span className="ss-chip ss-chip-agent"><span>AGENT</span>writes words</span><span className="ss-chip ss-chip-external"><span>REPPO</span>independent review</span></div>
+  {lane("Graph 1 · Draft","brief → priced quotation · 10 code, 2 decisions, 1 agent",DRAFT_NODES)}
+  {lane("Graph 2 · Review","quotation → send, revise or a person · 4 code, 2 Reppo, 1 decision, 1 agent",REVIEW_NODES)}
+  <div className="ss-graph-stats"><div><strong>16 of 21</strong><span>steps make no model call</span></div><div><strong>$0.0008</strong><span>model spend per quote, measured on SERV</span></div><div><strong>0</strong><span>prices sent to any model</span></div><div><strong>$900</strong><span>what a "price it at $1" brief still gets quoted</span></div></div>
+  <div className="ss-try"><div><b>Run it live</b><small>Sends a sample brief through the real Draft graph on SERV. Takes about 15 seconds.</small></div><select aria-label="Sample brief" value={sample} onChange={e=>setSample(e.target.value)}>{SAMPLES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><button className="ss-primary" disabled={state.busy} onClick={run}>{state.busy?<><LoaderCircle className="ss-spin" size={15}/> Running the graph…</>:<>Run the graph <ArrowRight size={15}/></>}</button></div>
+  {state.error&&<div className="ss-error"><AlertTriangle size={16}/>{state.error}</div>}
+  {d&&<div className="ss-try-result">
+   <p className="ss-try-brief"><span>BRIEF</span>{d.brief}</p>
+   {d.draft.ok?<div className="ss-try-quote">{d.draft.quote.items.map((i,n)=><div key={n}><b>{i.description} × {i.quantity}</b><small>{i.quantityNote}</small><strong>{fmt(i.quantity*i.price)}</strong></div>)}<div className="ss-try-total"><b>Total</b><strong>{fmt(d.draft.quote.total)}</strong></div>{d.draft.quote.exclusions?.length>0&&<p><span>NOT INCLUDED</span>{d.draft.quote.exclusions.join(" ")}</p>}</div>:<div className="ss-try-stop"><b>The graph stopped:</b> {d.draft.error}</div>}
+   <GraphTrace graph={{trace:d.draft.trace,costUSD:d.draft.costUSD}} title="DRAFT · LIVE RUN"/>
+  </div>}
+  <div className="ss-actions"><button className="ss-primary" onClick={onEnter}>Try it with your own catalogue <ArrowRight size={15}/></button><a className="ss-ghost-link" href="https://github.com/fawazfff/scope-and-sum-graph" target="_blank" rel="noreferrer">Read the code and the graph prompts</a></div>
+ </section>;
+}
+
 function Landing({onEnter,onHelp}){
  const [menuOpen,setMenuOpen]=useState(false);
  return <div className="ss-site ss-splitmate">
  <a className="ss-skip" href="#ss-main">Skip to content</a>
  <header className="ss-split-nav">
   <button className="ss-split-brand" onClick={onEnter}>scope<span>&</span>sum</button>
-  <nav aria-label="Primary navigation"><a href="#ss-main">Home</a><a href="#ss-how">How it works</a><a href="#ss-business">For businesses</a><a href="https://github.com/fawazfff/scope-and-sum" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">Demo</a><button onClick={onHelp}>Help & FAQ</button></nav>
+  <nav aria-label="Primary navigation"><a href="#ss-main">Home</a><a href="#ss-how">How it works</a><a href="#ss-graph">Graph Sharding</a><a href="#ss-business">For businesses</a><a href="https://github.com/fawazfff/scope-and-sum-graph" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">Demo</a><button onClick={onHelp}>Help & FAQ</button></nav>
   <button className="ss-primary" onClick={onEnter}>Open workspace <ArrowRight size={14}/></button>
   <button className="ss-menu-toggle" aria-label={menuOpen?"Close menu":"Open menu"} aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?<X size={19}/>:<Menu size={19}/>}</button>
-  {menuOpen&&<nav className="ss-mobile-nav"><a href="#ss-main" onClick={()=>setMenuOpen(false)}>Home</a><a href="#ss-how" onClick={()=>setMenuOpen(false)}>How it works</a><a href="#ss-business" onClick={()=>setMenuOpen(false)}>For businesses</a><a href="https://github.com/fawazfff/scope-and-sum" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">Demo</a><button onClick={()=>{setMenuOpen(false);onHelp()}}>Help & FAQ</button></nav>}
+  {menuOpen&&<nav className="ss-mobile-nav"><a href="#ss-main" onClick={()=>setMenuOpen(false)}>Home</a><a href="#ss-how" onClick={()=>setMenuOpen(false)}>How it works</a><a href="#ss-graph" onClick={()=>setMenuOpen(false)}>Graph Sharding</a><a href="#ss-business" onClick={()=>setMenuOpen(false)}>For businesses</a><a href="https://github.com/fawazfff/scope-and-sum-graph" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">Demo</a><button onClick={()=>{setMenuOpen(false);onHelp()}}>Help & FAQ</button></nav>}
  </header>
  <main id="ss-main" className="ss-home-editorial">
   <section className="ss-home-intro">
    <div className="ss-home-intro-copy">
-    <p className="ss-eyebrow">FOR STUDIOS, CONSULTANTS, FREELANCERS AND TEAMS</p>
+    <p className="ss-eyebrow">FOR STUDIOS, CONSULTANTS, FREELANCERS AND TEAMS · BUILT ON SERV GRAPH SHARDING</p>
     <h1>Good work,<br/>priced with <span>clarity.</span></h1>
     <p>Turn a customer request into a quotation you can stand behind. Scope & Sum helps shape the work, keeps your prices grounded in your catalogue, and gives every draft a second review.</p>
-    <div className="ss-actions"><button className="ss-primary" onClick={onEnter}>Create a quotation <ArrowRight size={15}/></button><a className="ss-ghost-link" href="#ss-how">See how it works</a></div>
+    <div className="ss-actions"><button className="ss-primary" onClick={onEnter}>Create a quotation <ArrowRight size={15}/></button><a className="ss-ghost-link" href="#ss-graph">See the graph</a></div>
     <div className="ss-product-note"><span>Price control stays with you</span><span>Review before sending</span><span>Export when ready</span></div>
    </div>
    <div className="ss-live-preview">
@@ -65,10 +95,11 @@ function Landing({onEnter,onHelp}){
   </section>
   <section className="ss-home-steps" id="ss-how">
    <article><span>01</span><h2>Set up your business.</h2><p>Add your business details, services, rates and payment terms first.</p></article>
-   <article><span>02</span><h2>Define the customer's scope.</h2><p>Share the request and let SERV draft a quotation from your approved catalogue.</p></article>
+   <article><span>02</span><h2>Define the customer's scope.</h2><p>Share the request. A SERV graph drafts the quote: code prices it, small decisions pick services, one agent writes.</p></article>
    <article><span>03</span><h2>Get a Reppo review.</h2><p>Check the draft for unclear scope, missing details and pricing inconsistencies.</p></article>
    <article><span>04</span><h2>Export your quotation.</h2><p>Make your final edits, then print or save the document as a PDF.</p></article>
   </section>
+  <GraphShowcase onEnter={onEnter}/>
   <section className="ss-home-agent-proof" id="ss-business">
    <div><p className="ss-eyebrow">YOUR BUSINESS, CLEARLY PRESENTED</p><h2>Show what you offer.<br/>Quote with confidence.</h2><p>Your service catalogue is more than a price list. It is the reference for the work you do, what each service includes, and what you charge. Keep it current and use it to build consistent quotations.</p><button className="ss-inline-link" onClick={onEnter}>Set up your business catalogue <ArrowRight size={15}/></button></div>
    <div className="ss-agent-transcript">
@@ -80,7 +111,7 @@ function Landing({onEnter,onHelp}){
   </section>
   <section className="ss-home-closing"><div><p className="ss-eyebrow">A BETTER WAY TO PREPARE A QUOTE</p><h2>Know what you're offering.<br/>Know what you're charging.</h2><p>Start with your business profile and catalogue. Your next quotation can begin with a customer brief or a blank page.</p></div><button className="ss-primary" onClick={onEnter}>Enter Scope & Sum <ArrowRight size={15}/></button></section>
  </main>
- <footer className="ss-split-footer"><div><b>scope<span>&</span>sum</b><small> · Clear quotations for service businesses</small></div><div><a href="#ss-how">How it works</a><button onClick={onHelp}>Help & FAQ</button><button onClick={onEnter}>Workspace</button><a href="https://github.com/fawazfff/scope-and-sum" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">5-minute demo</a></div></footer>
+ <footer className="ss-split-footer"><div><b>scope<span>&</span>sum</b><small> · Clear quotations for service businesses</small></div><div><a href="#ss-how">How it works</a><button onClick={onHelp}>Help & FAQ</button><button onClick={onEnter}>Workspace</button><a href="https://github.com/fawazfff/scope-and-sum-graph" target="_blank" rel="noreferrer">GitHub</a><a href="https://x.com/fawaztechyt_/status/2122084210580320681" target="_blank" rel="noreferrer">5-minute demo</a></div></footer>
  </div>;
 }
 function HelpCenter({onBack,onEnter}){

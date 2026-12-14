@@ -6,8 +6,9 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import generate from "../api/generate.js";
 import evaluations from "../api/evaluations.js";
+import demo from "../api/demo.js";
 
-const routes = { "/api/generate": generate, "/api/evaluations": evaluations };
+const routes = { "/api/generate": generate, "/api/evaluations": evaluations, "/api/demo": demo };
 const dist = new URL("../dist/", import.meta.url).pathname;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
 
