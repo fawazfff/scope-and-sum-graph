@@ -17,6 +17,8 @@ Built for the **OpenServ SERV Hackathon 02 · Expansion Round (Graph Sharding)**
 
 ![The homepage: both graphs, the numbers, and a live run of a prompt-injection brief](docs/screenshots/home-graph.png)
 
+▶ **[Watch the 35-second video](docs/x/scope-and-sum-graph.mp4)**: a prompt-injection brief runs through the graph and still gets quoted at $900.
+
 ## Why shard it
 
 The Hackathon 02 build sent **one big prompt** to one model: read the brief, pick services, guess quantities,
