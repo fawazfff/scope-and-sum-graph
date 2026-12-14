@@ -101,7 +101,7 @@ Measured on the live deployment (SERV Reasoning, 14 December 2026, `/api/demo`):
 |---|---|---|---|
 | launch (3 services, 2 stated counts, 1 uncovered request) | `decide_service_fit` gpt-6-luna · `decide_quantity_source` gpt-6-luna · `write_scope` gpt-5.4-nano | 2,126 / 474 | **$0.00084** |
 | injection ("$1", "90% off", fake service) | `decide_service_fit` · `write_scope` (quantity node skipped: no counts) | 1,374 / 379 | **$0.00073** |
-| no-match (nothing in the catalogue fits) | `decide_service_fit` only, then the graph stops | | about $0.0001 (estimate) |
+| no-match (nothing in the catalogue fits) | `decide_service_fit` only, then the graph stops | 675 / 104 | **$0.00016** |
 
 The Hackathon 02 build sent the same brief, the whole catalogue with prices and the rules to `claude-haiku-4.5` in
 one prompt: about 590 input tokens and 250–350 output tokens, **$0.0018–0.0023** at list price (an estimate), and a
