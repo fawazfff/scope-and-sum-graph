@@ -81,6 +81,24 @@ Draft graph on SERV. Inside the workspace, every quote shows its own node-by-nod
 | 6 | `route_guardrail` | SCRIPT | none | Hard rules beat the model: a score under 0.5 or a "reject" can never be SEND; no scores means a person looks |
 | 7 | `write_fixes` | **AGENT** | `gpt-6-luna` + `serv_prompt_guard` | Up to 5 one-line corrections tied to quote lines. **Skipped at $0** unless the route is REVISE. Fixes that mention money are dropped in code |
 
+## Built in the OpenServ console
+
+The Draft graph was also compiled in the SERV console from [`graphs/1-draft.prompt.md`](graphs/1-draft.prompt.md),
+a plain-language prompt that marks each step as CODE, DECISION or AGENT. The console turned it into a graph of
+script, decision and agent nodes and added review notes of its own. These are screenshots of that graph.
+
+| Start of the graph | Branches (script, agent, decision) |
+|---|---|
+| ![Console graph: start, clean_brief, extract_exact_facts](docs/screenshots/console-graph-1-start.png) | ![Console graph: assess_service_fit, no_match, select_quantity_references](docs/screenshots/console-graph-3-branches.png) |
+
+| Pricing and writing | The console's own notes on the design |
+|---|---|
+| ![Console graph: compute_quantities, price_quote, write_scope, check_copy_and_assemble_quote](docs/screenshots/console-graph-4-write.png) | ![Console notes tab](docs/screenshots/console-notes.png) |
+
+The console's version differs slightly from the code in `lib/graphs/draft.js`. It added a helper agent that proposes a
+quantity reference before the decision step. The running app uses the code version, and the principle is the same:
+script nodes do every exact step, a decision node only picks from a list, and an agent only writes words.
+
 ## What the model cannot do here
 
 Each of these is enforced in code and covered by a test (`test/graphs.test.js`), using a fake SERV that
