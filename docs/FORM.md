@@ -15,9 +15,9 @@ recorded; check them against the live form. The only upload is a screenshot of y
 | 7 | How did you use graph sharding? | the long answer below |
 | 8 | GitHub repository URL | `https://github.com/fawazfff/scope-and-sum-graph` (make it **public** first) |
 | 9 | OpenServ organization ID | from the console (see below) |
-| 10 | Project URL | the Vercel URL of this repo once deployed (or `https://scope-and-sum.vercel.app` if you redeploy that project from this repo) |
+| 10 | Project URL | `https://scope-and-sum-graph.vercel.app` |
 | 11 | X post URL | the link to your post (draft in `docs/X_POST.md`) |
-| 12 | One additional project URL | `https://github.com/fawazfff/scope-and-sum` (the Hackathon 02 build this one shards), or a demo video link |
+| 12 | One additional project URL | `https://scope-and-sum-graph.vercel.app/api/demo?sample=injection&review=1` (a live graph run on a prompt-injection brief, node by node), or the Hackathon 02 repo `https://github.com/fawazfff/scope-and-sum` |
 | 13 | Screenshot of your graph from the console | PNG of the compiled Draft graph with node types visible |
 | 14 | Is data collection enabled? | answer honestly from your console settings |
 | 15 | Experience with SERV Graph Sharding | the short answer below |
@@ -54,8 +54,8 @@ the API keys page. Options, fastest first:
 > it (a score under 0.5 can never be SEND), and a fixes agent runs only on REVISE.
 >
 > No model ever sees a price. Every LLM node has a strict JSON schema, and a failed or off-schema reply falls back to
-> rules and is labelled in the trace. Estimated spend fell from about $0.0013 to $0.0003 per quote, and a brief
-> that matches nothing stops after one cheap decision.
+> rules and is labelled in the trace. Measured on SERV, a quote costs about $0.0008 in model spend against an estimated $0.0018–0.0023
+> for the old single prompt, and a brief that matches nothing stops after one cheap decision.
 
 ## Q15: copy-paste answer (edit to match what actually happened in the console)
 

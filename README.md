@@ -7,6 +7,10 @@ catalogue, then has [Reppo](https://reppo.xyz) review it independently before it
 its main operations as **SERV Graph Sharding** workflows: code does every exact step, small decision nodes only
 pick from lists, and one agent writes the words a customer reads.
 
+**Live app:** [scope-and-sum-graph.vercel.app](https://scope-and-sum-graph.vercel.app) ·
+**Live graph run, as JSON:** [/api/demo?sample=launch](https://scope-and-sum-graph.vercel.app/api/demo?sample=launch)
+([injection brief](https://scope-and-sum-graph.vercel.app/api/demo?sample=injection&review=1))
+
 Built for the **OpenServ SERV Hackathon 02 · Expansion Round (Graph Sharding)**. The Hackathon 02 entry
 (Reppo track) is [fawazfff/scope-and-sum](https://github.com/fawazfff/scope-and-sum), live at
 [scope-and-sum.vercel.app](https://scope-and-sum.vercel.app). That repository stays exactly as it was judged.
@@ -30,7 +34,7 @@ needs, the workflow becomes:
 | What the model sees | the whole catalogue **with prices**, contact details, budget | catalogue ids and descriptions only; contacts and budget redacted |
 | Prompt injection in a brief | prompt rules only | flagged in code, `serv_prompt_guard` on every node that reads the brief, money stripped from all copy |
 | A brief nothing matches | one or two paid calls, then an error | stops after one cheap decision, $0 more |
-| Est. model spend per quote | **$0.0013** | **$0.0003** (about 4× less) |
+| Model spend per quote (launch brief) | est. **$0.0018–0.0023**, plus the repair pass when it fired | **$0.00084** measured on SERV (about 2–3× less) |
 
 ## The graphs
 
@@ -52,7 +56,7 @@ needs, the workflow becomes:
 | 9 | `quantity_guardrail` | SCRIPT | none | Reads the number from the fact. Pack-size rule: "six templates" against a catalogue "pack of six" is 1 pack, not 6 |
 | 10 | `enforce_catalogue` | SCRIPT | none | Saved catalogue prices, line totals, subtotal, tax, total |
 | 11 | `find_uncovered` | SCRIPT | none | Brief sentences no quoted service covers ("manage our TikTok ads") become exclusions |
-| 12 | `write_scope` | **AGENT** | `gpt-5.4-nano` + `serv_prompt_guard` | Title, one sentence per line, assumptions, exclusions. The only text a customer reads, so it gets a writer, but a short job does not need a big model |
+| 12 | `write_scope` | **AGENT** | `gpt-5.4-nano` + `serv_prompt_guard` | Title, one sentence per line, up to 3 assumptions, one exclusion per uncovered request. The only text a customer reads, so it gets a writer, but a short job does not need a big model |
 | 13 | `clamp_copy` | SCRIPT | none | Copy that mentions money is **replaced** by catalogue text, not patched. Adds the "pricing requests were not applied" note |
 
 ### Graph 2 · Review: quotation → Reppo → send, revise or ask a person
@@ -81,30 +85,31 @@ returns hostile replies:
 - **Talk money to the customer.** A title, line or assumption that mentions an amount, a percentage, "discount" or "free" is replaced by catalogue text.
 - **Wave a bad quote through.** `route_guardrail` overrides a SEND when a score is under 0.5 or Reppo said reject.
 
+On the live injection run, `serv_prompt_guard` refused the `write_fixes` call (its input carries the injected brief)
+and the node fell back to its rule-based fixes, labelled `fallback` in the trace. The quote itself came out at the
+catalogue's $900 with only the real service.
+
 Every LLM node sends a system prompt and a strict JSON schema, and the reply is validated before use. A failed
 call, a non-JSON reply or an off-schema reply falls back to the node's rule-based answer, and the trace says
 `fallback` with SERV's own error, so the quote still builds and nothing is hidden.
 
 ## Cost
 
-Estimated model spend per quote on the sample briefs (`npm run cost`): 4 characters per token, SERV catalog list
-prices. The Hackathon 02 column is its single prompt to `claude-haiku-4.5` and does not count its repair pass.
-Run with a SERV key (`npm run samples`) for real token counts.
+Measured on the live deployment (SERV Reasoning, 14 December 2026, `/api/demo`):
 
-| Sample | Nodes run | Graph (est.) | H02 single prompt (est.) |
+| Brief | Model nodes that ran | Tokens in / out | Model spend |
 |---|---|---|---|
-| launch | 10 script / 2 decision / 1 agent | $0.00049 | $0.00168 |
-| injection | 10 script / 1 decision / 1 agent | $0.00033 | $0.00145 |
-| hidden-chars | 10 script / 1 decision / 1 agent | $0.00036 | $0.00133 |
-| leaky-kitchen | 10 script / 1 decision / 1 agent | $0.00033 | $0.00120 |
-| two-taps | 10 script / 2 decision / 1 agent | $0.00039 | $0.00121 |
-| no-match | 6 script / 1 decision / 0 agent | $0.00009 | $0.00090 |
-| **average** | | **$0.00033** | **$0.00130** |
+| launch (3 services, 2 stated counts, 1 uncovered request) | `decide_service_fit` gpt-6-luna · `decide_quantity_source` gpt-6-luna · `write_scope` gpt-5.4-nano | 2,126 / 474 | **$0.00084** |
+| injection ("$1", "90% off", fake service) | `decide_service_fit` · `write_scope` (quantity node skipped: no counts) | 1,374 / 379 | **$0.00073** |
+| no-match (nothing in the catalogue fits) | `decide_service_fit` only, then the graph stops | | about $0.0001 (estimate) |
 
-Per node (launch): decide_service_fit $0.00011, decide_quantity_source $0.00006, write_scope $0.00032
+The Hackathon 02 build sent the same brief, the whole catalogue with prices and the rules to `claude-haiku-4.5` in
+one prompt: about 590 input tokens and 250–350 output tokens, **$0.0018–0.0023** at list price (an estimate), and a
+second full call whenever its repair pass fired. 16 of the 21 nodes across both graphs make no model call, and the
+writer, the only node whose output a customer reads, is about 55% of the spend.
 
-16 of the 21 nodes across both graphs make no model call. The writer is the most expensive node, and it only
-writes one sentence per line.
+`npm run cost` prints an offline estimate for every sample (4 characters per token); it undercounts output, so treat
+the measured numbers above as the reference.
 
 ## Run it
 
