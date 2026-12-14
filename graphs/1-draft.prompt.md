@@ -75,9 +75,9 @@ line totals, subtotal, tax at the business tax rate, and total.
 any quoted service, skipping budget, contact and flagged sentences. These become exclusions.
 
 **Step 13 (AGENT): Write the scope.** Using the model-safe brief, the quoted lines (id, service, catalogue
-description, quantity; no prices) and the uncovered requests, write: a quotation title (max 80 characters), one
-sentence per line on what the service includes for this customer (max 180 characters), up to 4 assumptions and up
-to 4 exclusions phrased as work that needs manual scoping. Plain, friendly business English. Never mention
+description, quantity; no prices) and the uncovered requests, write: a quotation title (max 70 characters), one
+sentence per line on what the service includes for this customer (max 140 characters), up to 3 short assumptions,
+and one exclusion per uncovered request phrased as work that needs manual scoping (no invented extras). Plain, friendly business English. Never mention
 prices, amounts, discounts or payment. Use a small, fast writing model.
 
 **Step 14 (CODE): Check the copy and assemble the quote.** Any title, line or assumption that mentions money (a
