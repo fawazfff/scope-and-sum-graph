@@ -1,0 +1,23 @@
+flowchart TD
+  IN([brief + catalogue + business]) --> A
+  A[SCRIPT normalize_brief] --> B[SCRIPT extract_facts]
+  B --> C[SCRIPT scan_injection]
+  C --> D[SCRIPT load_catalogue]
+  D --> E[SCRIPT shortlist_services]
+  E --> F{{DECISION decide_service_fit<br/>INCLUDE / UNSURE / EXCLUDE<br/>gpt-6-luna · Jev in console}}
+  F --> G[SCRIPT fit_guardrail]
+  G -->|nothing matches| STOP([stop: quote manually · $0 more])
+  G --> H{{DECISION decide_quantity_source<br/>picks Q-ref or NONE, never a number}}
+  G -.->|no counts in brief: skipped, $0| I
+  H --> I[SCRIPT quantity_guardrail<br/>pack-size rule, clamp 1-1000]
+  I --> J[SCRIPT enforce_catalogue<br/>saved prices, totals, tax]
+  J --> K[SCRIPT find_uncovered]
+  K --> L[/AGENT write_scope<br/>gpt-5.4-nano · serv_prompt_guard/]
+  L --> M[SCRIPT clamp_copy<br/>money in copy is replaced]
+  M --> OUT([priced quotation])
+  classDef script fill:#e9eee6,stroke:#315842,color:#29382f
+  classDef decision fill:#f4e9d8,stroke:#8a5a1f,color:#29382f
+  classDef agent fill:#f3e1d8,stroke:#b56d50,color:#29382f
+  class A,B,C,D,E,G,I,J,K,M script
+  class F,H decision
+  class L agent

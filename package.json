@@ -10,7 +10,8 @@
     "serve": "node scripts/serve.js",
     "test": "node --test",
     "samples": "node scripts/run.js",
-    "samples:review": "node scripts/run.js --review"
+    "samples:review": "node scripts/run.js --review",
+    "cost": "node scripts/cost.js"
   },
   "engines": { "node": ">=20" },
   "dependencies": {

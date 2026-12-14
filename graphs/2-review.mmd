@@ -1,0 +1,19 @@
+flowchart TD
+  IN([quotation + brief + catalogue]) --> A[SCRIPT verify_quote<br/>catalogue rates, totals]
+  A --> B[SCRIPT build_eval_input<br/>50 KB limit]
+  B --> C[(EXTERNAL Reppo<br/>independent evaluation)]
+  C --> D[SCRIPT normalize_verdict<br/>scores to 0-1]
+  D --> E{{DECISION decide_route<br/>SEND / REVISE / HUMAN_REVIEW<br/>gpt-6-luna · Jev in console}}
+  E --> F[SCRIPT route_guardrail<br/>hard rules can override]
+  F -->|REVISE| G[/AGENT write_fixes<br/>gpt-6-luna/]
+  F -->|SEND or HUMAN_REVIEW: skipped, $0| OUT
+  G --> H[SCRIPT clean fixes<br/>no money]
+  H --> OUT([route + fixes])
+  classDef script fill:#e9eee6,stroke:#315842,color:#29382f
+  classDef decision fill:#f4e9d8,stroke:#8a5a1f,color:#29382f
+  classDef agent fill:#f3e1d8,stroke:#b56d50,color:#29382f
+  classDef ext fill:#e3e7f2,stroke:#3b4a7a,color:#29382f
+  class A,B,D,F,H script
+  class E decision
+  class G agent
+  class C ext

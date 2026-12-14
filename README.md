@@ -1,221 +1,158 @@
-# Scope & Sum
+# Scope & Sum · Graph Sharding edition
 
-**Clear quotations. Catalogue-controlled pricing. Independent review.**
+**A customer's brief in, a priced quotation out, and no model ever touches a price.**
 
-Scope & Sum helps service businesses turn a customer's request into a structured, itemised quotation. It uses **OpenServ SERV Reasoning** to analyse the brief and draft the quote, then uses **Reppo** for an independent evaluation before the business exports the final document.
+Scope & Sum turns a customer's request into an itemised quotation built only from a service business's own
+catalogue, then has [Reppo](https://reppo.xyz) review it independently before it is sent. This repository rebuilds
+its main operations as **SERV Graph Sharding** workflows: code does every exact step, small decision nodes only
+pick from lists, and one agent writes the words a customer reads.
 
-**Live website:** https://scope-and-sum.vercel.app  
-**5-minute demo video:** https://x.com/fawaztechyt_/status/2122084210580320681  
-**Source code:** https://github.com/fawazfff/scope-and-sum  
-**Built for:** OpenServ SERV Hackathon 02 · Reppo track
+Built for the **OpenServ SERV Hackathon 02 · Expansion Round (Graph Sharding)**. The Hackathon 02 entry
+(Reppo track) is [fawazfff/scope-and-sum](https://github.com/fawazfff/scope-and-sum), live at
+[scope-and-sum.vercel.app](https://scope-and-sum.vercel.app). That repository stays exactly as it was judged.
 
-## Start here
+![The Draft graph, node by node, in the app](docs/screenshots/draft-trace.png)
 
-Want to understand the project quickly?
+## Why shard it
 
-1. **[Open the live website](https://scope-and-sum.vercel.app)** to explore the landing page and quotation workspace. No local setup is needed.
-2. **[Watch the 5-minute demo](https://x.com/fawaztechyt_/status/2122084210580320681)** to see the workflow in action, including SERV quotation generation and Reppo evaluation.
-3. **Read the sections below** for the problem, product flow, implementation details and setup instructions.
+The Hackathon 02 build sent **one big prompt** to one model: read the brief, pick services, guess quantities,
+write the scope, list exclusions, return JSON. When the model returned no line items, a second "repair" prompt
+asked again. Prices were already enforced in code, but everything else was a single opaque call.
 
-The live workspace uses browser local storage for the business profile and catalogue. The AI generation and evaluation features call server-side Vercel API routes, so the deployed website is the easiest way to explore the product.
+Most of that work is not judgement. It is parsing, matching, arithmetic and rules. Split by what each step
+needs, the workflow becomes:
 
-## The problem
+| | Hackathon 02 | Graph Sharding edition |
+|---|---|---|
+| Model calls per quote | 1, sometimes 2 (repair pass) | 1–2 small decisions + 1 short writer |
+| Who chooses services | the writing model, in free text | a decision node choosing INCLUDE / UNSURE / EXCLUDE per catalogue id |
+| Who sets quantities | the writing model | a decision node that can only pick a quantity *the brief states* (by reference), then code |
+| What the model sees | the whole catalogue **with prices**, contact details, budget | catalogue ids and descriptions only; contacts and budget redacted |
+| Prompt injection in a brief | prompt rules only | flagged in code, `serv_prompt_guard` on every node that reads the brief, money stripped from all copy |
+| A brief nothing matches | one or two paid calls, then an error | stops after one cheap decision, $0 more |
+| Est. model spend per quote | **$0.0013** | **$0.0003** (about 4× less) |
 
-Preparing a quotation is more than adding up prices. A business needs to understand what the customer is asking for, decide which services apply, describe the deliverables, calculate the cost and check that nothing important has been missed.
+## The graphs
 
-Manual quoting takes time. AI-generated quotes introduce another risk: a model may suggest services or prices that the business never approved.
+### Graph 1 · Draft: brief → priced quotation
 
-Scope & Sum addresses this by grounding generated quotations in the business's own service catalogue and keeping the business owner responsible for the final review.
+13 nodes: **10 script · 2 decision · 1 agent**, plus a router stop when nothing matches. Console prompt:
+[`graphs/1-draft.prompt.md`](graphs/1-draft.prompt.md). Diagram: [`graphs/1-draft.mmd`](graphs/1-draft.mmd).
 
-## What SERV and Reppo do
+| # | Node | Type | Model | Why this type |
+|---|---|---|---|---|
+| 1 | `normalize_brief` | SCRIPT | none | NFKC, zero-width and control-character removal, length cap. Hidden characters are how text slips past filters |
+| 2 | `extract_facts` | SCRIPT | none | Quantities ("six social templates", "2 taps"), deadlines, budget, contact details. Regex work, exact every time |
+| 3 | `scan_injection` | SCRIPT | none | Flags "ignore your instructions", "50% off", "add a service not in the catalogue". A list of patterns, no model needed |
+| 4 | `load_catalogue` | SCRIPT | none | Drops invalid or duplicate services, assigns ids S1…Sn |
+| 5 | `shortlist_services` | SCRIPT | none | Word overlap with stemming and synonyms. Big catalogues are cut to 12 before any model sees them |
+| 6 | `decide_service_fit` | **DECISION** | `gpt-6-luna` (Jev in the console) | INCLUDE / UNSURE / EXCLUDE + confidence for each candidate id. The schema's `enum` is the candidate ids, so an invented service fails validation |
+| 7 | `fit_guardrail` | SCRIPT | none | Ignores unknown and repeated ids, demotes INCLUDE under 0.5, stops when nothing matches |
+| 8 | `decide_quantity_source` | **DECISION** | `gpt-6-luna` (Jev) | Picks a fact **reference** (Q1, Q2 or NONE) per line, never a number. **Skipped at $0** when the brief states no counts |
+| 9 | `quantity_guardrail` | SCRIPT | none | Reads the number from the fact. Pack-size rule: "six templates" against a catalogue "pack of six" is 1 pack, not 6 |
+| 10 | `enforce_catalogue` | SCRIPT | none | Saved catalogue prices, line totals, subtotal, tax, total |
+| 11 | `find_uncovered` | SCRIPT | none | Brief sentences no quoted service covers ("manage our TikTok ads") become exclusions |
+| 12 | `write_scope` | **AGENT** | `gpt-5.4-nano` + `serv_prompt_guard` | Title, one sentence per line, assumptions, exclusions. The only text a customer reads, so it gets a writer, but a short job does not need a big model |
+| 13 | `clamp_copy` | SCRIPT | none | Copy that mentions money is **replaced** by catalogue text, not patched. Adds the "pricing requests were not applied" note |
 
-### 1. SERV Reasoning: Builds the quotation
+### Graph 2 · Review: quotation → Reppo → send, revise or ask a person
 
-**Creates**
+8 nodes: **4 script · 2 external (Reppo submit and poll) · 1 decision · 1 agent (only on REVISE).** Console prompt:
+[`graphs/2-review.prompt.md`](graphs/2-review.prompt.md). Diagram: [`graphs/2-review.mmd`](graphs/2-review.mmd).
 
-SERV acts like an assistant for the business.
+| # | Node | Type | Model | Why this type |
+|---|---|---|---|---|
+| 1 | `verify_quote` | SCRIPT | none | Every line in the catalogue, every rate exact, totals recomputed. Catches a rate edited by hand |
+| 2 | `build_eval_input` | SCRIPT | none | Plain-text evaluation input, 50 KB limit |
+| 3 | `reppo_submit` / `reppo_poll` | EXTERNAL | Reppo | Independent evaluation by Reppo's evaluators |
+| 4 | `normalize_verdict` | SCRIPT | none | Rubric scores on one 0–1 scale, lowest score, weak dimensions |
+| 5 | `decide_route` | **DECISION** | `gpt-6-luna` (Jev) | SEND / REVISE / HUMAN_REVIEW + reason code. Reppo's text goes in as data, with `serv_prompt_guard` |
+| 6 | `route_guardrail` | SCRIPT | none | Hard rules beat the model: a score under 0.5 or a "reject" can never be SEND; no scores means a person looks |
+| 7 | `write_fixes` | **AGENT** | `gpt-6-luna` + `serv_prompt_guard` | Up to 5 one-line corrections tied to quote lines. **Skipped at $0** unless the route is REVISE. Fixes that mention money are dropped in code |
 
-It:
+## What the model cannot do here
 
-- Reads the customer's request.
-- Understands what work the customer needs.
-- Matches the request to services in the business catalogue.
-- Organises the work into quotation line items.
-- Helps create a quotation draft.
+Each of these is enforced in code and covered by a test (`test/graphs.test.js`), using a fake SERV that
+returns hostile replies:
 
-**Important:** SERV does not decide the prices. Scope & Sum checks the suggested services against the saved catalogue and uses the business's approved prices.
+- **Add a service.** The decision schema's `enum` is the candidate ids. Anything else fails validation and the node falls back to rules.
+- **Set or change a price.** No model input contains a price. Prices come from the catalogue in `enforce_catalogue`, and `verify_quote` checks them again before review.
+- **Invent a quantity.** The quantity node picks a reference to a number the brief states, or NONE.
+- **Talk money to the customer.** A title, line or assumption that mentions an amount, a percentage, "discount" or "free" is replaced by catalogue text.
+- **Wave a bad quote through.** `route_guardrail` overrides a SEND when a score is under 0.5 or Reppo said reject.
 
-### 2. Reppo: Independently reviews the quotation
+Every LLM node sends a system prompt and a strict JSON schema, and the reply is validated before use. A failed
+call, a non-JSON reply or an off-schema reply falls back to the node's rule-based answer, and the trace says
+`fallback` with SERV's own error, so the quote still builds and nothing is hidden.
 
-**Evaluates**
+## Cost
 
-Reppo acts like an independent judge.
+Estimated model spend per quote on the sample briefs (`npm run cost`): 4 characters per token, SERV catalog list
+prices. The Hackathon 02 column is its single prompt to `claude-haiku-4.5` and does not count its repair pass.
+Run with a SERV key (`npm run samples`) for real token counts.
 
-It:
+| Sample | Nodes run | Graph (est.) | H02 single prompt (est.) |
+|---|---|---|---|
+| launch | 10 script / 2 decision / 1 agent | $0.00049 | $0.00168 |
+| injection | 10 script / 1 decision / 1 agent | $0.00033 | $0.00145 |
+| hidden-chars | 10 script / 1 decision / 1 agent | $0.00036 | $0.00133 |
+| leaky-kitchen | 10 script / 1 decision / 1 agent | $0.00033 | $0.00120 |
+| two-taps | 10 script / 2 decision / 1 agent | $0.00039 | $0.00121 |
+| no-match | 6 script / 1 decision / 0 agent | $0.00009 | $0.00090 |
+| **average** | | **$0.00033** | **$0.00130** |
 
-- Receives the original customer request.
-- Reviews the business rules and service catalogue.
-- Examines the generated quotation.
-- Checks for missing scope, unclear descriptions, pricing inconsistencies and unsupported assumptions.
-- Returns an independent evaluation.
+Per node (launch): decide_service_fit $0.00011, decide_quantity_source $0.00006, write_scope $0.00032
 
-### How they work together
+16 of the 21 nodes across both graphs make no model call. The writer is the most expensive node, and it only
+writes one sentence per line.
 
-1. **Customer request**  
-   What the customer wants.
+## Run it
 
-2. **SERV Reasoning**  
-   Understands the request and builds the quotation.
+```bash
+git clone https://github.com/fawazfff/scope-and-sum-graph.git
+cd scope-and-sum-graph
+npm install
+npm test                 # 13 tests, no keys needed
+npm run samples          # every sample brief through the Draft graph, node by node
+npm run samples:review   # plus the Review graph
+npm run cost             # the cost table above
+npm run build && npm run serve   # the app with its API on http://localhost:3000
+```
 
-3. **Scope & Sum price validation**  
-   Checks that services and prices follow the saved catalogue.
-
-4. **Reppo**  
-   Independently evaluates the quotation.
-
-5. **Reviewed quotation**  
-   The business owner checks the result and exports the PDF.
-
-## How it works
-
-### 1. Set up the business
-
-The business owner enters the business name, contact information, payment terms and service catalogue. Each catalogue entry has a service name, description and approved USD price.
-
-The catalogue is the pricing source of truth. The current MVP stores the business profile and catalogue in the browser's local storage.
-
-### 2. Describe the customer's request
-
-The user enters the customer's details and describes the work requested, including relevant requirements and expectations.
-
-### 3. SERV analyses the request and drafts the quotation
-
-When the user selects **Analyse request & build quote**, the app sends the customer brief, business context and approved catalogue to the server-side generation endpoint.
-
-OpenServ SERV Reasoning, using the configured language model, is instructed to:
-
-- Understand the customer's requested work.
-- Match relevant work to exact service names in the approved catalogue.
-- Describe the proposed scope and deliverables.
-- Suggest quantities where the request provides enough information.
-- Identify work that needs manual scoping instead of inventing a catalogue service.
-- Return structured quotation data for the application to process.
-
-SERV does not set the final prices. The server matches every generated line to the catalogue and inserts the saved USD unit price. A line that cannot be matched to the approved catalogue is rejected rather than silently priced.
-
-### 4. Reppo independently evaluates the quotation
-
-After the business reviews and edits the draft, the app submits the original customer request, catalogue, business rules and proposed quotation to the Reppo Evaluation API.
-
-The evaluation is intended to assess:
-
-- Whether the quote covers the customer's request.
-- Whether deliverables and scope are clear.
-- Whether important gaps, assumptions or exclusions are identified.
-- Whether quotation services and unit prices match the approved catalogue.
-- Whether quantities, line totals and overall totals are consistent.
-
-Reppo runs its independent evaluation process. Its status may remain queued or processing while evaluators work. Scope & Sum polls the evaluation status and displays the returned result when available.
-
-Reppo provides an assessment, not legal, tax or accounting certification. The business owner makes the final decision.
-
-### 5. Review and export
-
-The business owner can review the quotation details, edit the draft and use the document preview to print or save the quotation as a PDF.
-
-## What is implemented
-
-- Business profile and editable service catalogue.
-- Customer request and contact details.
-- SERV-powered structured quotation drafting.
-- Catalogue matching and server-side price enforcement.
-- Quantity and quotation total calculations.
-- Reppo evaluation submission and status retrieval.
-- Automatic evaluation status polling in the workspace.
-- Quotation editing and print-to-PDF export.
-- USD quotation display.
-- Help content explaining the workflow.
-
-## Technology
-
-- **React 18** for the user interface.
-- **Vite 6** for development and production builds.
-- **Vercel Functions** for server-side API routes.
-- **OpenServ SERV Reasoning API** for quotation generation.
-- **Reppo Evaluation API** for independent quotation review.
-- **Lucide React** for interface icons.
-
-## Environment variables
-
-Configure these in the Vercel project settings. Keep all credentials server-side and never commit them to the repository.
+With no keys everything still runs: decision and agent nodes use their rule-based answers and the trace labels
+them `offline`, and Reppo is replaced by a clearly labelled offline stand-in. For live runs, copy `.env.example`
+to `.env` (or set the variables in Vercel):
 
 | Variable | Purpose |
-| --- | --- |
-| `SERV_REASONING_API_KEY` | Authenticates requests to OpenServ SERV Reasoning. |
-| `SERV_REASONING_MODEL` | Optional model override. If unset, the server discovers an available model and falls back to `claude-haiku-4.5`. |
-| `REPPO_API_KEY` | Authenticates evaluation submissions and status requests to Reppo. |
+|---|---|
+| `SERV_REASONING_API_KEY` | OpenServ SERV Reasoning key (console.openserv.ai → API keys) |
+| `REPPO_API_KEY` | Reppo Evaluation API key |
+| `SS_DECISION_MODEL`, `SS_WRITER_MODEL`, `SS_FIXER_MODEL` | Optional model overrides (defaults `gpt-6-luna`, `gpt-5.4-nano`, `gpt-6-luna`) |
 
-After changing production environment variables, redeploy the application for the changes to take effect.
-
-## Run locally
-
-Requirements: Node.js 22 or a compatible recent Node.js release, and npm.
-
-```bash
-git clone https://github.com/fawazfff/scope-and-sum.git
-cd scope-and-sum
-npm install
-npm run dev
-```
-
-To create a production build:
-
-```bash
-npm run build
-npm run preview
-```
-
-The AI features require the environment variables above to be configured in the serverless runtime. Do not expose API keys in frontend code or commit a `.env` file.
+Deploys to Vercel as is: `api/generate.js` runs the Draft graph, and `api/evaluations.js` runs the Review graph.
 
 ## Project structure
 
 ```text
-.
-├── api/
-│   ├── generate.js       # SERV quotation generation and catalogue price enforcement
-│   └── evaluations.js    # Reppo evaluation submission and status retrieval
-├── public/
-│   └── favicon.svg       # Scope & Sum browser icon
-├── src/
-│   ├── App.jsx           # Landing page, workspace and quotation workflow
-│   ├── main.jsx          # React entry point and render error boundary
-│   └── styles.css        # Application styles
-├── index.html
-└── package.json
+api/generate.js          POST: Graph 1 · Draft
+api/evaluations.js       POST submit / GET poll / POST action=route: Graph 2 · Review
+lib/graphs/draft.js      the Draft graph, node by node, with prompts and schemas
+lib/graphs/review.js     the Review graph
+lib/graph.js             the runner: one trace row per node (kind, model, mode, ms, cost)
+lib/serv.js              SERV client: strict JSON schema, serv_prompt_guard, validation, fallback
+lib/text.js              script-node helpers: normalize, facts, injection scan, shortlist, money stripping
+lib/models.js            model routing and prices
+graphs/*.prompt.md       prompts to paste into the Graph Sharding console
+graphs/*.mmd             diagrams
+samples/briefs.json      sample catalogues and briefs (including a prompt-injection brief)
+scripts/run.js           CLI trace · scripts/cost.js cost table · scripts/serve.js local server
+src/                     the React app, with the node-by-node trace panel
+test/graphs.test.js      offline samples + hostile-SERV tests
 ```
 
-## Current MVP boundaries
+## Links
 
-- Business profile and catalogue data are stored in the current browser, not a shared cloud database.
-- The customer request is entered directly in the workspace.
-- A public business storefront, customer-facing share link, online acceptance, customer messaging and file uploads are not part of this MVP.
-- PDF output uses the browser's print dialog. Choose **Save as PDF**.
-- Reppo evaluation duration depends on Reppo's evaluator process and queue.
-- AI-generated content must be checked by the business owner before it is sent to a customer.
+- Hackathon 02 entry: [github.com/fawazfff/scope-and-sum](https://github.com/fawazfff/scope-and-sum) · [live](https://scope-and-sum.vercel.app) · [demo video](https://x.com/fawaztechyt_/status/2122084210580320681)
+- Builder: [@fawaztechyt_](https://x.com/fawaztechyt_)
 
-## Project links
-
-- **Live website:** https://scope-and-sum.vercel.app
-- **Demo video on X:** https://x.com/fawaztechyt_/status/2122084210580320681
-- **GitHub repository:** https://github.com/fawazfff/scope-and-sum
-- **Builder:** [@fawaztechyt_](https://x.com/fawaztechyt_)
-
-## Hackathon
-
-Built for **OpenServ SERV Hackathon 02**, on the **Reppo track**.
-
-The project brings together SERV-powered quotation drafting and Reppo's independent evaluation in one practical business workflow. The goal is straightforward: help a business prepare a useful quotation while keeping its approved catalogue prices under its control.
-
----
-
-Made by [@fawazfff](https://github.com/fawazfff).
+MIT licence.
