@@ -1,0 +1,24 @@
+{
+  "name": "scope-and-sum-graph",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "serve": "node scripts/serve.js",
+    "test": "node --test",
+    "samples": "node scripts/run.js",
+    "samples:review": "node scripts/run.js --review"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "vite": "^6.0.5"
+  }
+}
