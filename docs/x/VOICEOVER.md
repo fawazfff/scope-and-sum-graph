@@ -1,5 +1,7 @@
 # Video: voiceover script and post plan
 
+**Done for you:** `scope-and-sum-graph-voiceover.mp4` already has this script voiced (Kokoro TTS, Apache-2.0, voice af_heart). Use that file for the post. The silent `scope-and-sum-graph.mp4` is kept if you'd rather record your own voice.
+
 Video: [`scope-and-sum-graph.mp4`](scope-and-sum-graph.mp4) (1920×1080, 30 fps, 35 s, silent).
 Source: [`video/film.html`](../../video/film.html). Open it in a browser to preview, or run `node video/render.cjs video out.mp4` to render it again.
 
